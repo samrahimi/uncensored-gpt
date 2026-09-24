@@ -43,6 +43,7 @@ export interface LLMConfig {
   presence_penalty?: number;
   frequency_penalty?: number;
   size?: DalleRequestPayload["size"];
+  max_tokens?: number;
 }
 
 export interface ChatOptions {

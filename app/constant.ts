@@ -40,6 +40,7 @@ export enum Path {
   Sd = "/sd",
   SdNew = "/sd-new",
   Artifacts = "/artifacts",
+  Dental = "/dental",
 }
 
 export enum ApiPath {
@@ -80,6 +81,7 @@ export enum StoreKey {
   Update = "chat-update",
   Sync = "sync",
   SdList = "sd-list",
+  Dental = "dental-radiologist",
 }
 
 export const DEFAULT_SIDEBAR_WIDTH = 300;
@@ -278,6 +280,9 @@ const anthropicModels = [
   "claude-3-opus-20240229",
   "claude-3-haiku-20240307",
   "claude-3-5-sonnet-20240620",
+  "claude-sonnet-5",
+  "claude-opus-5",
+  "claude-opus-5-5",
 ];
 
 const baiduModels = [
@@ -444,4 +449,7 @@ export const internalAllowedWebDavEndpoints = [
   "https://app.koofr.net/dav/Koofr",
 ];
 
-export const PLUGINS = [{ name: "Stable Diffusion", path: Path.Sd }];
+export const PLUGINS = [
+  { name: "Stable Diffusion", path: Path.Sd },
+  { name: "Dental Radiologist", path: Path.Dental },
+];

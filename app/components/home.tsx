@@ -59,6 +59,13 @@ const MaskPage = dynamic(async () => (await import("./mask")).MaskPage, {
   loading: () => <Loading noLogo />,
 });
 
+const DentalRadiologist = dynamic(
+  async () => (await import("./dental")).DentalRadiologist,
+  {
+    loading: () => <Loading noLogo />,
+  },
+);
+
 const Sd = dynamic(async () => (await import("./sd")).Sd, {
   loading: () => <Loading noLogo />,
 });
@@ -146,6 +153,7 @@ function Screen() {
   const isAuth = location.pathname === Path.Auth;
   const isSd = location.pathname === Path.Sd;
   const isSdNew = location.pathname === Path.SdNew;
+  const isDental = location.pathname === Path.Dental;
 
   const isMobileScreen = useMobileScreen();
   const shouldTightBorder =
@@ -166,6 +174,7 @@ function Screen() {
     if (isAuth) return <AuthPage />;
     if (isSd) return <Sd />;
     if (isSdNew) return <Sd />;
+    if (isDental) return <DentalRadiologist />;
     return (
       <>
         <SideBar className={isHome ? styles["sidebar-show"] : ""} />

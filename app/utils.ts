@@ -254,6 +254,12 @@ export function isVisionModel(model: string) {
   const visionKeywords = [
     "vision",
     "claude-3",
+    "claude-sonnet-4",
+    "claude-opus-4",
+    "claude-haiku-4",
+    "claude-sonnet-5",
+    "claude-opus-5",
+    "claude-fable",
     "gemini-1.5-pro",
     "gemini-1.5-flash",
     "gpt-4o",

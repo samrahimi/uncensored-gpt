@@ -32,6 +32,7 @@ export type AnthropicMessage = {
 export interface AnthropicChatRequest {
   model: string; // The model that will complete your prompt.
   messages: AnthropicMessage[]; // The prompt that you want Claude to complete.
+  system?: string; // Top-level system prompt.
   max_tokens: number; // The maximum number of tokens to generate before stopping.
   stop_sequences?: string[]; // Sequences that will cause the model to stop generating completion text.
   temperature?: number; // Amount of randomness injected into the response.
@@ -72,11 +73,21 @@ const ClaudeMapper = {
 
 const keys = ["claude-2, claude-instant-1"];
 
+// Claude 4.x+ models reject sampling params (temperature / top_p / top_k).
+const LEGACY_SAMPLING_MODELS = ["claude-instant", "claude-2", "claude-3"];
+function supportsSamplingParams(model: string) {
+  return LEGACY_SAMPLING_MODELS.some((prefix) => model.startsWith(prefix));
+}
+
 export class ClaudeApi implements LLMApi {
   extractMessage(res: any) {
     console.log("[Response] claude response: ", res);
 
-    return res?.content?.[0]?.text;
+    // skip thinking blocks; join every text block
+    return (res?.content ?? [])
+      .filter((block: any) => block?.type === "text")
+      .map((block: any) => block.text)
+      .join("");
   }
   async chat(options: ChatOptions): Promise<void> {
     const visionModel = isVisionModel(options.config.model);
@@ -91,11 +102,21 @@ export class ClaudeApi implements LLMApi {
       ...{
         model: options.config.model,
       },
+      ...(options.config.max_tokens
+        ? { max_tokens: options.config.max_tokens }
+        : {}),
     };
+
+    // leading system messages go to the top-level `system` field
+    const systemPrompt = options.messages
+      .filter((v) => v.role === "system")
+      .map((v) => getMessageTextContent(v))
+      .join("\n\n");
 
     // try get base64image from local cache image_url
     const messages: ChatOptions["messages"] = [];
     for (const v of options.messages) {
+      if (v.role === "system") continue;
       const content = await preProcessImageContent(v.content);
       messages.push({ role: v.role, content });
     }
@@ -180,10 +201,15 @@ export class ClaudeApi implements LLMApi {
 
       model: modelConfig.model,
       max_tokens: modelConfig.max_tokens,
-      temperature: modelConfig.temperature,
-      top_p: modelConfig.top_p,
-      // top_k: modelConfig.top_k,
-      top_k: 5,
+      ...(systemPrompt ? { system: systemPrompt } : {}),
+      ...(supportsSamplingParams(modelConfig.model)
+        ? {
+            temperature: modelConfig.temperature,
+            top_p: modelConfig.top_p,
+            // top_k: modelConfig.top_k,
+            top_k: 5,
+          }
+        : {}),
     };
 
     const path = this.path(Anthropic.ChatPath);
@@ -260,12 +286,14 @@ export class ClaudeApi implements LLMApi {
             let chunkJson:
               | undefined
               | {
-                  type: "content_block_delta" | "content_block_stop";
+                  type: string;
                   delta?: {
-                    type: "text_delta";
-                    text: string;
+                    type?: string;
+                    text?: string;
+                    stop_reason?: string;
                   };
-                  index: number;
+                  error?: { message?: string };
+                  index?: number;
                 };
             try {
               chunkJson = JSON.parse(msg.data);
@@ -273,12 +301,29 @@ export class ClaudeApi implements LLMApi {
               console.error("[Response] parse error", msg.data);
             }
 
-            if (!chunkJson || chunkJson.type === "content_block_stop") {
+            if (!chunkJson) return;
+
+            // a response may hold several content blocks (e.g. thinking, then
+            // text), so only the end of the whole message finishes the stream
+            if (chunkJson.type === "message_stop") {
               return finish();
+            }
+            if (chunkJson.type === "error") {
+              context.text +=
+                "\n\n" + (chunkJson.error?.message ?? "Unknown error");
+              return finish();
+            }
+            if (
+              chunkJson.type === "message_delta" &&
+              chunkJson.delta?.stop_reason === "refusal"
+            ) {
+              context.text += "\n\n_[The model declined to answer.]_";
+              options.onUpdate?.(context.text, "");
+              return;
             }
 
             const { delta } = chunkJson;
-            if (delta?.text) {
+            if (delta?.type === "text_delta" && delta.text) {
               context.text += delta.text;
               options.onUpdate?.(context.text, delta.text);
             }
